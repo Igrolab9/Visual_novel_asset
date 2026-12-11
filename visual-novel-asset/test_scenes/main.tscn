@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://c38esxygd2d1w"]
+
+[ext_resource type="Script" uid="uid://n13tgmqcwqld" path="res://addons/visual_novel/core/runtime/vn_player.gd" id="1_x27kw"]
+[ext_resource type="Resource" uid="uid://cia6a0b5i8ka0" path="res://test_scenes/test_scene.tres" id="2_l65i7"]
+
+[node name="Main" type="Control" unique_id=30992803]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 1152.0
+offset_bottom = 648.0
+
+[node name="VNPlayer" type="Control" parent="." unique_id=1922798920]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_x27kw")
+story = ExtResource("2_l65i7")
+metadata/_custom_type_script = "uid://n13tgmqcwqld"

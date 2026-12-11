@@ -18,3 +18,15 @@ I'll stay
 
 [choice_1_3]
 Tell me more
+
+[dialog_2_1]
+Let's go together! The festival is starting right now.
+
+[dialog_3_1]
+I'll stay. Someone has to watch the classroom.
+
+[dialog_3_2]
+Tell me more — what will happen there?
+
+[dialog_end]
+This is where our story ends. Thanks for playing!

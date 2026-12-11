@@ -1,0 +1,102 @@
+[gd_resource type="Resource" script_class="VNGraphData" format=3 uid="uid://cia6a0b5i8ka0"]
+
+[ext_resource type="Texture2D" uid="uid://bnrfrjqxl7508" path="res://test_scenes/pictures/Main_menu.png" id="1_42e6a"]
+[ext_resource type="Script" uid="uid://d05mjhgktwpl4" path="res://addons/visual_novel/core/data/vn_scene_data.gd" id="1_yi0po"]
+[ext_resource type="Script" uid="uid://cya2ctetp5wj4" path="res://addons/visual_novel/core/data/vn_graph_data.gd" id="2_7qifb"]
+[ext_resource type="Texture2D" uid="uid://rbjya3j6yw4l" path="res://test_scenes/pictures/Game_logo.png" id="2_xyo80"]
+[ext_resource type="AudioStream" uid="uid://ciq1ltscbrqix" path="res://test_scenes/sounds/Pixel Glade1.mp3" id="3_aih6f"]
+[ext_resource type="Texture2D" uid="uid://bfnowlxg8gd3m" path="res://test_scenes/pictures/Game_logo1.png" id="5_xyo80"]
+[ext_resource type="Texture2D" uid="uid://bu0ug5yojd02m" path="res://icon.svg" id="6_aih6f"]
+
+[sub_resource type="Resource" id="Resource_7gkci"]
+script = ExtResource("1_yi0po")
+scene_name = "Сцена 1-1"
+background = ExtResource("1_42e6a")
+music = ExtResource("3_aih6f")
+hero_sprite = ExtResource("2_xyo80")
+speaker_key = "char_anna"
+text_key = "dialog_1_1"
+choice_keys = Array[String](["choice_1_1", "choice_1_2", "choice_1_3"])
+id = &"n1"
+position = Vector2(120, 80)
+
+[sub_resource type="Resource" id="Resource_42e6a"]
+script = ExtResource("1_yi0po")
+scene_name = "Сцена 2-1"
+background = ExtResource("1_42e6a")
+music = ExtResource("3_aih6f")
+hero_sprite = ExtResource("2_xyo80")
+partner_sprite = ExtResource("5_xyo80")
+speaker_key = "char_anna"
+text_key = "dialog_2_1"
+id = &"n2"
+position = Vector2(500, 140)
+
+[sub_resource type="Resource" id="Resource_xyo80"]
+script = ExtResource("1_yi0po")
+scene_name = "Сцена 3-1"
+background = ExtResource("2_xyo80")
+music = ExtResource("3_aih6f")
+hero_sprite = ExtResource("6_aih6f")
+partner_sprite = ExtResource("2_xyo80")
+speaker_key = "char_anna"
+text_key = "dialog_3_1"
+id = &"n3"
+position = Vector2(940, 180)
+
+[sub_resource type="Resource" id="Resource_aih6f"]
+script = ExtResource("1_yi0po")
+scene_name = "Сцена 3-2"
+background = ExtResource("1_42e6a")
+music = ExtResource("3_aih6f")
+hero_sprite = ExtResource("6_aih6f")
+partner_sprite = ExtResource("5_xyo80")
+speaker_key = "char_anna"
+text_key = "dialog_3_2"
+id = &"n4"
+position = Vector2(1400, 220)
+
+[sub_resource type="Resource" id="Resource_m6ju3"]
+script = ExtResource("1_yi0po")
+scene_name = "Финал"
+text_key = "dialog_end"
+is_ending = true
+id = &"n5"
+position = Vector2(1980, 240)
+
+[resource]
+script = ExtResource("2_7qifb")
+nodes = {
+&"n1": SubResource("Resource_7gkci"),
+&"n2": SubResource("Resource_42e6a"),
+&"n3": SubResource("Resource_xyo80"),
+&"n4": SubResource("Resource_aih6f"),
+&"n5": SubResource("Resource_m6ju3")
+}
+connections = [{
+"from_id": &"n1",
+"from_port": 0,
+"to_id": &"n2"
+}, {
+"from_id": &"n1",
+"from_port": 1,
+"to_id": &"n2"
+}, {
+"from_id": &"n1",
+"from_port": 2,
+"to_id": &"n2"
+}, {
+"from_id": &"n2",
+"from_port": 0,
+"to_id": &"n3"
+}, {
+"from_id": &"n3",
+"from_port": 0,
+"to_id": &"n4"
+}, {
+"from_id": &"n4",
+"from_port": 0,
+"to_id": &"n5"
+}]
+start_id = &"n1"
+next_id = 6
