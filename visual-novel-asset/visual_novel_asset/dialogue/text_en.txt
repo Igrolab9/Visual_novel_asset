@@ -1,0 +1,20 @@
+[char_hero]
+Max
+
+[char_anna]
+Anna
+
+[dialog_1_1]
+Hello, how are you?
+
+[dialog_1_2]
+I'm fine! And you?
+
+[choice_1_1]
+Let's go together
+
+[choice_1_2]
+I'll stay
+
+[choice_1_3]
+Tell me more
