@@ -1,9 +1,10 @@
 class_name VNNodeRegistry
 extends RefCounted
 ## Реестр типов нод (OCP): новый тип = новый Resource + строка в TYPES.
+## preload — константное выражение, в отличие от имени класса. Путь относительный.
 
 const TYPES: Dictionary = {
-	&"scene": VNSceneData,
+	&"scene": preload("data/vn_scene_data.gd"),
 }
 
 static func create(type: StringName) -> VNNodeData:
