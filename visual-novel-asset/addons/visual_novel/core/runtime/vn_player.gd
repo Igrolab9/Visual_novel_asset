@@ -1,8 +1,7 @@
 class_name VNPlayer
 extends Control
-## Drop-in плеер: добавь ноду VNPlayer в сцену, укажи story (.tres) — и F5.
-## Диалоговое окно по центру, спрайты — портреты слева/справа от него.
-## Пусто = скрыто/тишина. ЛКМ/Space — далее, 1–9 — выбор, R — заново, M — звук, A — авто.
+## Drop-in плеер. ЛКМ/Space — далее, 1–9 — выбор, R — заново, M — звук, A — авто,
+## S — быстрый сейв, L — загрузить, Esc — меню.
 
 signal scene_entered(scene: VNSceneData)
 signal line_shown(speaker: String, text: String)
@@ -12,11 +11,12 @@ signal novel_finished
 @export var story: VNGraphData
 @export var settings: VNSettings
 @export var autostart: bool = true
+@export var show_start_menu: bool = true
+@export var autosave: bool = true
+@export var game_title: String = "Моя новелла"
 @export var chars_per_second: float = 45.0
 @export var auto_mode: bool = false
 @export var auto_delay: float = 1.8
-
-# --- Крутилки компоновки (доли экрана) ---
 @export var panel_left: float = 0.18
 @export var panel_right: float = 0.82
 @export var portrait_height: float = 0.40
@@ -24,11 +24,14 @@ signal novel_finished
 
 var _bank: VNTextBank
 var _runner: VNNovelRunner
+var _saves := VNSaveManager.new()
 var _locales: Array = []
 var _typing := false
 var _has_choices := false
+var _started := false
 var _type_tween: Tween
 var _bg_tween: Tween
+var _toast_tween: Tween
 var _auto_token := 0
 var _last_bg: Texture2D
 
@@ -45,6 +48,9 @@ var _mute_btn: Button
 var _auto_btn: CheckButton
 var _finish_box: PanelContainer
 var _finish_label: Label
+var _start_box: PanelContainer
+var _continue_btn: Button
+var _toast: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -58,7 +64,9 @@ func _ready() -> void:
 	_runner.choices_shown.connect(_on_choices_shown)
 	_runner.novel_finished.connect(_on_novel_finished)
 	_build_ui()
-	if autostart:
+	if show_start_menu:
+		_open_start_menu()
+	elif autostart:
 		start()
 
 # --- Публичный API ---
@@ -68,6 +76,8 @@ func start() -> void:
 		_finish_label.text = "Укажите story (.tres) в Инспекторе"
 		_finish_box.visible = true
 		return
+	_started = true
+	_start_box.visible = false
 	_runner.start()
 
 func advance() -> void:
@@ -80,12 +90,24 @@ func restart() -> void:
 	if story == null:
 		return
 	_finish_box.visible = false
-	_music.stop()          # трек заиграет с начала в стартовой сцене
-	_last_bg = null        # фон стартовой сцены снова проявится
+	_start_box.visible = false
+	_music.stop()
+	_last_bg = null
+	_started = true
 	_runner.restart()
 
 func set_locale(locale: String) -> void:
 	_runner.set_locale(locale)
+
+func save_game(slot: int = 1) -> void:
+	_save_slot(slot)
+
+func load_game(slot: int = -1) -> void:
+	var s := slot if slot >= 0 else _saves.latest_slot()
+	if s < 0:
+		_show_toast("Нет сохранений")
+		return
+	_load_slot(s)
 
 # --- UI ---
 
@@ -106,8 +128,16 @@ func _build_ui() -> void:
 	var top := HBoxContainer.new()
 	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	top.offset_left = -340; top.offset_right = -12
+	top.offset_left = -560; top.offset_right = -12
 	top.offset_top = 12; top.offset_bottom = 48
+	var save_b := Button.new()
+	save_b.text = "Сохранить"
+	save_b.pressed.connect(func(): _quick_save())
+	top.add_child(save_b)
+	var load_b := Button.new()
+	load_b.text = "Загрузить"
+	load_b.pressed.connect(func(): load_game())
+	top.add_child(load_b)
 	_mute_btn = Button.new()
 	_mute_btn.toggle_mode = true
 	_mute_btn.text = "Звук: вкл"
@@ -125,8 +155,7 @@ func _build_ui() -> void:
 	var idx := _locales.find(_bank.locale)
 	if idx >= 0:
 		_locale_box.select(idx)
-	_locale_box.item_selected.connect(
-		func(i): set_locale(String(_locales[i])))
+	_locale_box.item_selected.connect(func(i): set_locale(String(_locales[i])))
 	top.add_child(_locale_box)
 	add_child(top)
 
@@ -168,27 +197,55 @@ func _build_ui() -> void:
 	_hint.modulate = Color(1, 1, 1, 0.55)
 	vbox.add_child(_hint)
 
-	_finish_box = PanelContainer.new()
-	_finish_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_finish_box.visible = false
-	var fsb := StyleBoxFlat.new()
-	fsb.bg_color = Color(0.02, 0.03, 0.07, 0.88)
-	_finish_box.add_theme_stylebox_override("panel", fsb)
-	var center := CenterContainer.new()
-	_finish_box.add_child(center)
-	var fv := VBoxContainer.new()
-	fv.add_theme_constant_override("separation", 18)
-	center.add_child(fv)
+	_toast = Label.new()
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_toast.offset_top = 60
+	_toast.add_theme_font_size_override("font_size", 20)
+	_toast.modulate = Color(1, 1, 1, 0)
+	add_child(_toast)
+
+	_finish_box = _make_overlay()
 	_finish_label = Label.new()
 	_finish_label.text = "Конец истории"
 	_finish_label.add_theme_font_size_override("font_size", 36)
 	_finish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fv.add_child(_finish_label)
+	(_finish_box.get_child(0) as CenterContainer).get_child(0).add_child(_finish_label)
 	var again := Button.new()
 	again.text = "Начать заново  (R)"
 	again.pressed.connect(restart)
-	fv.add_child(again)
+	(_finish_box.get_child(0) as CenterContainer).get_child(0).add_child(again)
 	add_child(_finish_box)
+
+	_start_box = _make_overlay()
+	var sv: VBoxContainer = (_start_box.get_child(0) as CenterContainer).get_child(0)
+	var title := Label.new()
+	title.text = game_title
+	title.add_theme_font_size_override("font_size", 40)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sv.add_child(title)
+	_continue_btn = Button.new()
+	_continue_btn.text = "Продолжить"
+	_continue_btn.pressed.connect(func(): load_game())
+	sv.add_child(_continue_btn)
+	var new_b := Button.new()
+	new_b.text = "Новая игра"
+	new_b.pressed.connect(start)
+	sv.add_child(new_b)
+	add_child(_start_box)
+
+func _make_overlay() -> PanelContainer:
+	var box := PanelContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.03, 0.07, 0.88)
+	box.add_theme_stylebox_override("panel", sb)
+	var center := CenterContainer.new()
+	box.add_child(center)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 18)
+	center.add_child(vb)
+	return box
 
 func _make_sprite(l: float, r: float) -> TextureRect:
 	var t := TextureRect.new()
@@ -202,6 +259,51 @@ func _make_sprite(l: float, r: float) -> TextureRect:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(t)
 	return t
+
+func _open_start_menu() -> void:
+	_continue_btn.disabled = not _saves.has_any()
+	_finish_box.visible = false
+	_start_box.visible = true
+	_music.stop()
+
+# --- Сейвы ---
+
+func _quick_save() -> void:
+	_save_slot(1)
+
+func _save_slot(slot: int) -> void:
+	if story == null or _runner.is_finished() or not _started:
+		_show_toast("Сейчас нельзя сохранить")
+		return
+	var scene := _runner.current_scene()
+	var preview := _bank.get_text(scene.text_key) if scene != null else ""
+	if _saves.save_game(slot, _runner.current_id(), _runner.variables().as_dict(),
+			_bank.locale, preview):
+		_show_toast("Сохранено")
+	else:
+		_show_toast("Ошибка сохранения")
+
+func _load_slot(slot: int) -> void:
+	var d := _saves.load_game(slot)
+	if d.is_empty():
+		_show_toast("Нет сохранения")
+		return
+	_start_box.visible = false
+	_finish_box.visible = false
+	_started = true
+	_runner.resume(StringName(String(d.get("scene_id", ""))), d.get("variables", {}))
+	if d.has("locale"):
+		set_locale(String(d.locale))
+	_show_toast("Загружено")
+
+func _show_toast(msg: String) -> void:
+	_toast.text = msg
+	if _toast_tween != null:
+		_toast_tween.kill()
+	_toast.modulate = Color(1, 1, 1, 1)
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(0.9)
+	_toast_tween.tween_property(_toast, "modulate", Color(1, 1, 1, 0), 0.7)
 
 # --- Сигналы раннера ---
 
@@ -220,8 +322,10 @@ func _on_scene_entered(scene: VNSceneData) -> void:
 	_partner.texture = scene.partner_sprite
 	_partner.visible = scene.partner_sprite != null
 	_apply_music(scene.music)
+	if autosave and _started and not _runner.is_finished():
+		_saves.save_game(0, _runner.current_id(), _runner.variables().as_dict(),
+			_bank.locale, _bank.get_text(scene.text_key))
 
-## Тишина при null; тот же трек не прерывается; остановленный — запускается снова.
 func _apply_music(track: AudioStream) -> void:
 	if track == null:
 		_music.stop()
@@ -255,17 +359,22 @@ func _on_line_shown(speaker: String, text: String) -> void:
 func _on_choices_shown(options: Array) -> void:
 	choices_shown.emit(options)
 	_auto_token += 1
-	_has_choices = not options.is_empty()
+	_has_choices = false
 	for c in _choices.get_children():
 		_choices.remove_child(c)
 		c.queue_free()
-	for i in options.size():
+	for opt in options:
+		var idx := int(opt.get("index", 0))
+		var enabled := bool(opt.get("enabled", true))
+		if enabled:
+			_has_choices = true
 		var b := Button.new()
-		b.text = "%d. %s" % [i + 1, String(options[i])]
-		b.pressed.connect(_on_choice.bind(i))
+		b.text = "%d. %s" % [idx + 1, String(opt.get("text", ""))]
+		b.disabled = not enabled
+		b.pressed.connect(_on_choice.bind(idx))
 		_choices.add_child(b)
 	_hint.text = "Клавиши 1–9 — выбор" if _has_choices \
-		else "ЛКМ / Space — далее · R — заново · M — звук"
+		else "ЛКМ / Space — далее · R — заново · S/L — сейв/лоад"
 
 func _on_novel_finished() -> void:
 	_auto_token += 1
@@ -310,6 +419,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_auto_btn.button_pressed = not auto_mode
 			auto_mode = _auto_btn.button_pressed
 			_schedule_auto()
+		KEY_S:
+			_quick_save()
+		KEY_L:
+			load_game()
+		KEY_ESCAPE:
+			if _start_box.visible and _started:
+				_start_box.visible = false
+			else:
+				_open_start_menu()
 
 func _set_muted(muted: bool) -> void:
 	_mute_btn.button_pressed = muted

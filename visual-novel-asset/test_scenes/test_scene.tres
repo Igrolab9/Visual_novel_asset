@@ -18,6 +18,38 @@ text_key = "dialog_1_1"
 id = &"n1"
 position = Vector2(120, 80)
 
+[sub_resource type="Resource" id="Resource_xwkhe"]
+script = ExtResource("1_yi0po")
+scene_name = "Сцена 3-1"
+background = ExtResource("1_42e6a")
+music = ExtResource("3_aih6f")
+hero_sprite = ExtResource("2_xyo80")
+partner_sprite = ExtResource("5_xyo80")
+speaker_key = "char_hero"
+text_key = "choice_2_1"
+id = &"n10"
+position = Vector2(2440, -20)
+
+[sub_resource type="Resource" id="Resource_6ljx4"]
+script = ExtResource("1_yi0po")
+scene_name = "Сцена 3-2"
+background = ExtResource("1_42e6a")
+music = ExtResource("3_aih6f")
+hero_sprite = ExtResource("2_xyo80")
+partner_sprite = ExtResource("5_xyo80")
+speaker_key = "char_hero"
+text_key = "choice_2_2"
+id = &"n11"
+position = Vector2(2460, 360)
+
+[sub_resource type="Resource" id="Resource_sx5yj"]
+script = ExtResource("1_yi0po")
+background = ExtResource("1_42e6a")
+text_key = "dialog_end"
+is_ending = true
+id = &"n12"
+position = Vector2(3240, 180)
+
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_aih6f"]
 load_path = "res://.godot/imported/fe8b4fe57211eca86494749e7c5d1578.png-f1708b4c064b7d40301c15eee24be3d4.ctex"
 
@@ -64,38 +96,6 @@ speaker_key = "char_partner"
 text_key = "dialog_2_2"
 id = &"n9"
 position = Vector2(1860, 320)
-
-[sub_resource type="Resource" id="Resource_xwkhe"]
-script = ExtResource("1_yi0po")
-scene_name = "Сцена 3-1"
-background = ExtResource("1_42e6a")
-music = ExtResource("3_aih6f")
-hero_sprite = ExtResource("2_xyo80")
-partner_sprite = ExtResource("5_xyo80")
-speaker_key = "char_hero"
-text_key = "choice_2_1"
-id = &"n10"
-position = Vector2(2440, -20)
-
-[sub_resource type="Resource" id="Resource_6ljx4"]
-script = ExtResource("1_yi0po")
-scene_name = "Сцена 3-2"
-background = ExtResource("1_42e6a")
-music = ExtResource("3_aih6f")
-hero_sprite = ExtResource("2_xyo80")
-partner_sprite = ExtResource("5_xyo80")
-speaker_key = "char_hero"
-text_key = "choice_2_2"
-id = &"n11"
-position = Vector2(2460, 360)
-
-[sub_resource type="Resource" id="Resource_sx5yj"]
-script = ExtResource("1_yi0po")
-background = ExtResource("1_42e6a")
-text_key = "dialog_end"
-is_ending = true
-id = &"n12"
-position = Vector2(3240, 180)
 
 [resource]
 script = ExtResource("2_7qifb")
