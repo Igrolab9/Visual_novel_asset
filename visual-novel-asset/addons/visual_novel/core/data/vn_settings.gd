@@ -1,3 +1,4 @@
+@tool
 class_name VNSettings
 extends Resource
 ## Конфиг новеллы. Дефолты можно переопределить в Project Settings (visual_novel/*).

@@ -1,3 +1,4 @@
+@tool
 class_name VNTextBank
 extends RefCounted
 ## Выдаёт текст по ключу с учётом локали и фолбэка. Источник — провайдер.

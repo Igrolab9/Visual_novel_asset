@@ -1,3 +1,4 @@
+@tool
 class_name VNSceneData
 extends VNNodeData
 ## Одна сцена. Медиа — файлы, тексты — КЛЮЧИ из dialogue/text_*.txt.

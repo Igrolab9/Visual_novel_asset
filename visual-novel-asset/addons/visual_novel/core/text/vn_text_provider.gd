@@ -1,3 +1,4 @@
+@tool
 class_name VNTextProvider
 extends RefCounted
 ## Интерфейс источника текстов. Наследуйся для своего формата.

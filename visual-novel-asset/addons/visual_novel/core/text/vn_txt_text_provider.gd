@@ -1,3 +1,4 @@
+@tool
 class_name VNTxtTextProvider
 extends VNTextProvider
 ## Читает text_<locale>.txt с блоками [ключ]. Многострочность, # комментарии.

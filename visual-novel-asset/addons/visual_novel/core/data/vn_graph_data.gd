@@ -1,3 +1,4 @@
+@tool
 class_name VNGraphData
 extends Resource
 ## Весь граф: сцены + стрелки. Один .tres = одна история. Тексты тут не живут!

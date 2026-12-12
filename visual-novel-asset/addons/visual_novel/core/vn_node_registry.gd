@@ -1,3 +1,4 @@
+@tool
 class_name VNNodeRegistry
 extends RefCounted
 ## Реестр типов нод (OCP): новый тип = новый Resource + строка в TYPES.

@@ -1,3 +1,4 @@
+@tool
 class_name VNNodeData
 extends Resource
 ## Базовые данные ноды. Только данные (SRP). Все поля наследников опциональны.
