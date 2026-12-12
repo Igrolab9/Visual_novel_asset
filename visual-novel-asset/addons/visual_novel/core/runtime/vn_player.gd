@@ -1,7 +1,7 @@
 class_name VNPlayer
 extends Control
 ## Drop-in плеер: добавь ноду VNPlayer в сцену, укажи story (.tres) — и F5.
-## Диалоговое окно по центру (уже), спрайты — маленькие портреты слева/справа от него.
+## Диалоговое окно по центру, спрайты — портреты слева/справа от него.
 ## Пусто = скрыто/тишина. ЛКМ/Space — далее, 1–9 — выбор, R — заново, M — звук, A — авто.
 
 signal scene_entered(scene: VNSceneData)
@@ -17,10 +17,10 @@ signal novel_finished
 @export var auto_delay: float = 1.8
 
 # --- Крутилки компоновки (доли экрана) ---
-@export var panel_left: float = 0.18      # левая граница диалогового окна
-@export var panel_right: float = 0.82     # правая граница (уже = сузить окно)
-@export var portrait_height: float = 0.40 # высота портретов (доля экрана)
-@export var portrait_width: float = 0.145 # ширина портретов (доля экрана)
+@export var panel_left: float = 0.18
+@export var panel_right: float = 0.82
+@export var portrait_height: float = 0.40
+@export var portrait_width: float = 0.145
 
 var _bank: VNTextBank
 var _runner: VNNovelRunner
@@ -28,6 +28,7 @@ var _locales: Array = []
 var _typing := false
 var _has_choices := false
 var _type_tween: Tween
+var _bg_tween: Tween
 var _auto_token := 0
 var _last_bg: Texture2D
 
@@ -79,6 +80,8 @@ func restart() -> void:
 	if story == null:
 		return
 	_finish_box.visible = false
+	_music.stop()          # трек заиграет с начала в стартовой сцене
+	_last_bg = null        # фон стартовой сцены снова проявится
 	_runner.restart()
 
 func set_locale(locale: String) -> void:
@@ -94,7 +97,6 @@ func _build_ui() -> void:
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
 
-	# Портреты по бокам от диалогового окна, у нижнего края
 	_hero = _make_sprite(0.02, 0.02 + portrait_width)
 	_partner = _make_sprite(1.0 - 0.02 - portrait_width, 1.0 - 0.02)
 
@@ -128,7 +130,6 @@ func _build_ui() -> void:
 	top.add_child(_locale_box)
 	add_child(top)
 
-	# Диалоговое окно: уже, по центру, растёт вверх от нижнего края
 	var panel := PanelContainer.new()
 	panel.anchor_left = panel_left
 	panel.anchor_right = panel_right
@@ -189,7 +190,6 @@ func _build_ui() -> void:
 	fv.add_child(again)
 	add_child(_finish_box)
 
-## Маленький портрет у нижнего края, слева или справа от окна.
 func _make_sprite(l: float, r: float) -> TextureRect:
 	var t := TextureRect.new()
 	t.anchor_left = l; t.anchor_right = r
@@ -210,16 +210,25 @@ func _on_scene_entered(scene: VNSceneData) -> void:
 	if scene.background != _last_bg:
 		_last_bg = scene.background
 		_bg.texture = scene.background
+		if _bg_tween != null:
+			_bg_tween.kill()
 		_bg.modulate = Color(1, 1, 1, 0)
-		create_tween().tween_property(_bg, "modulate", Color.WHITE, 0.3)
+		_bg_tween = create_tween()
+		_bg_tween.tween_property(_bg, "modulate", Color.WHITE, 0.3)
 	_hero.texture = scene.hero_sprite
 	_hero.visible = scene.hero_sprite != null
 	_partner.texture = scene.partner_sprite
 	_partner.visible = scene.partner_sprite != null
-	if scene.music == null:
-		_music.stop()                      # зловещая тишина
-	elif _music.stream != scene.music:
-		_music.stream = scene.music
+	_apply_music(scene.music)
+
+## Тишина при null; тот же трек не прерывается; остановленный — запускается снова.
+func _apply_music(track: AudioStream) -> void:
+	if track == null:
+		_music.stop()
+		return
+	if _music.stream != track:
+		_music.stream = track
+	if not _music.playing:
 		_music.play()
 
 func _on_line_shown(speaker: String, text: String) -> void:
@@ -245,7 +254,7 @@ func _on_line_shown(speaker: String, text: String) -> void:
 
 func _on_choices_shown(options: Array) -> void:
 	choices_shown.emit(options)
-	_auto_token += 1                      # выборы ждут игрока, авто-режим молчит
+	_auto_token += 1
 	_has_choices = not options.is_empty()
 	for c in _choices.get_children():
 		_choices.remove_child(c)
