@@ -1,32 +1,35 @@
-[char_hero]
-Max
+# Lines starting with # are comments. [key] starts a line,
+# everything up to the next [key] is its text (can be multiple lines).
 
-[char_anna]
-Anna
+[char_hero]
+Diamond
+
+[char_partner]
+Spoon
 
 [dialog_1_1]
-Hello, how are you?
+Hi, how are you?
 
 [dialog_1_2]
-I'm fine! And you?
+Well, I’m feeling a bit unwell…
 
 [choice_1_1]
-Let's go together
+A cold…
 
 [choice_1_2]
-I'll stay
-
-[choice_1_3]
-Tell me more
+Or maybe I decided to skip school…
 
 [dialog_2_1]
-Let's go together! The festival is starting right now.
+Yeah, a cold… runny nose, cough…
 
-[dialog_3_1]
-I'll stay. Someone has to watch the classroom.
+[dialog_2_2]
+Yeah, I have a math test, and I’m not ready.
 
-[dialog_3_2]
-Tell me more — what will happen there?
+[choice_2_1]
+Get well soon...
+
+[choice_2_2]
+Well, you’re a malingerer )))
 
 [dialog_end]
-This is where our story ends. Thanks for playing!
+That’s the end of our story. Thank you for playing!

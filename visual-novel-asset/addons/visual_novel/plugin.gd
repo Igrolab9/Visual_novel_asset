@@ -4,6 +4,7 @@ extends EditorPlugin
 ## Тексты из res://dialogue/text_*.txt (путь настраивается в visual_novel/*).
 
 var _panel: VBoxContainer
+var _panel_btn: Button
 var _graph_edit: GraphEdit
 var _dialog: EditorFileDialog
 var _dialog_saving := false
@@ -30,7 +31,7 @@ func _enter_tree() -> void:
 	_graph_edit.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_graph_edit.right_disconnects = true
 	_panel.add_child(_graph_edit)
-	add_control_to_bottom_panel(_panel, "Novel Graph")
+	_panel_btn = add_control_to_bottom_panel(_panel, "Novel Graph")
 
 	_add_button(toolbar, "Новый", _on_new)
 	_add_button(toolbar, "Открыть…", func(): _show_dialog(false))
@@ -38,6 +39,7 @@ func _enter_tree() -> void:
 	toolbar.add_child(VSeparator.new())
 	for type in VNNodeRegistry.get_types():
 		_add_type_button(toolbar, type)
+	_add_button(toolbar, "Удалить", _delete_selected)
 	toolbar.add_child(VSeparator.new())
 	_locale_box = OptionButton.new()
 	_locale_box.item_selected.connect(_on_locale_selected)
@@ -53,6 +55,8 @@ func _enter_tree() -> void:
 	_graph_edit.connection_request.connect(_on_connection_request)
 	_graph_edit.disconnection_request.connect(_on_disconnection_request)
 	_graph_edit.node_selected.connect(_on_node_selected)
+	_graph_edit.delete_nodes_request.connect(_on_delete_nodes_request)
+	_graph_edit.gui_input.connect(_on_graph_gui_input)
 
 	_refresh_locale_box()
 	_on_new()
@@ -117,7 +121,8 @@ func _on_new() -> void:
 	_graph = VNGraphData.new()
 	_path = ""
 	_rebuild()
-	_add_node(&"scene")  # первая сцена сразу
+	_add_node(&"scene")
+	_update_title()
 
 func _add_node(type: StringName) -> void:
 	var data := VNNodeRegistry.create(type)
@@ -148,7 +153,6 @@ func _rebuild() -> void:
 		_try_draw_connection(StringName(c.from_id), int(c.from_port), StringName(c.to_id))
 
 func _try_draw_connection(from_id: StringName, from_port: int, to_id: StringName) -> void:
-	# Порт мог исчезнуть (вариант удалили, сцена стала финалом) — просто пропускаем.
 	if not _graph.can_connect(from_id, from_port, to_id):
 		return
 	var from_view: VNGraphNodeView = _views.get(from_id)
@@ -173,7 +177,40 @@ func _on_node_selected(node: Node) -> void:
 	var view := node as VNGraphNodeView
 	if view != null and view.data != null:
 		view.refresh()
-		EditorInterface.edit_resource(view.data)  # поля сцены — в Инспекторе
+		EditorInterface.edit_resource(view.data)
+
+# --- Удаление нод ---
+
+func _on_delete_nodes_request(nodes: Array = []) -> void:
+	if nodes.is_empty():
+		_delete_selected()
+	else:
+		_delete_ids(nodes)
+
+func _on_graph_gui_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_DELETE or event.keycode == KEY_BACKSPACE:
+			_delete_selected()
+			_graph_edit.accept_event()
+
+func _delete_selected() -> void:
+	var ids: Array = []
+	for id in _views:
+		var view: VNGraphNodeView = _views[id]
+		if view != null and view.selected:
+			ids.append(id)
+	if ids.is_empty():
+		push_warning("VN: сначала выдели ноду (клик по её заголовку), потом Del или «Удалить»")
+		return
+	_delete_ids(ids)
+
+func _delete_ids(ids: Array) -> void:
+	for id in ids:
+		_graph.remove_node(StringName(id))   # связи ноды удаляются вместе с ней
+	if _graph.start_id == &"" and not _graph.nodes.is_empty():
+		_graph.start_id = StringName(_graph.nodes.keys()[0])
+	_rebuild()
+	_update_title()
 
 # --- Файлы ---
 
@@ -198,6 +235,7 @@ func _on_file_selected(path: String) -> void:
 		_graph = res as VNGraphData
 		_path = path
 		_rebuild()
+		_update_title()
 	else:
 		push_error("VN: не удалось открыть граф из '%s'" % path)
 
@@ -206,5 +244,10 @@ func _save_to(path: String) -> void:
 	var err := ResourceSaver.save(_graph, _path)
 	if err == OK:
 		EditorInterface.get_resource_filesystem().scan()
+		_update_title()
 	else:
 		push_error("VN: не удалось сохранить '%s' (код %d)" % [_path, err])
+
+func _update_title() -> void:
+	if _panel_btn != null:
+		_panel_btn.text = "Novel Graph — " + (_path.get_file() if _path != "" else "не сохранён")

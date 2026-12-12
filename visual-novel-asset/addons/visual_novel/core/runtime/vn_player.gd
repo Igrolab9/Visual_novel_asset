@@ -1,7 +1,8 @@
 class_name VNPlayer
 extends Control
 ## Drop-in плеер: добавь ноду VNPlayer в сцену, укажи story (.tres) — и F5.
-## Пусто = скрыто/тишина. Клики/Space — далее, 1–9 — выбор, R — заново, M — звук, A — авто.
+## Диалоговое окно по центру (уже), спрайты — маленькие портреты слева/справа от него.
+## Пусто = скрыто/тишина. ЛКМ/Space — далее, 1–9 — выбор, R — заново, M — звук, A — авто.
 
 signal scene_entered(scene: VNSceneData)
 signal line_shown(speaker: String, text: String)
@@ -14,6 +15,12 @@ signal novel_finished
 @export var chars_per_second: float = 45.0
 @export var auto_mode: bool = false
 @export var auto_delay: float = 1.8
+
+# --- Крутилки компоновки (доли экрана) ---
+@export var panel_left: float = 0.18      # левая граница диалогового окна
+@export var panel_right: float = 0.82     # правая граница (уже = сузить окно)
+@export var portrait_height: float = 0.40 # высота портретов (доля экрана)
+@export var portrait_width: float = 0.145 # ширина портретов (доля экрана)
 
 var _bank: VNTextBank
 var _runner: VNNovelRunner
@@ -87,8 +94,9 @@ func _build_ui() -> void:
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
 
-	_hero = _make_sprite(0.03, 0.45)
-	_partner = _make_sprite(0.55, 0.97)
+	# Портреты по бокам от диалогового окна, у нижнего края
+	_hero = _make_sprite(0.02, 0.02 + portrait_width)
+	_partner = _make_sprite(1.0 - 0.02 - portrait_width, 1.0 - 0.02)
 
 	_music = AudioStreamPlayer.new()
 	add_child(_music)
@@ -120,11 +128,16 @@ func _build_ui() -> void:
 	top.add_child(_locale_box)
 	add_child(top)
 
+	# Диалоговое окно: уже, по центру, растёт вверх от нижнего края
 	var panel := PanelContainer.new()
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.offset_left = 16; panel.offset_right = -16
+	panel.anchor_left = panel_left
+	panel.anchor_right = panel_right
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_left = 0; panel.offset_right = 0
 	panel.offset_top = 0; panel.offset_bottom = -16
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.08, 0.15, 0.93)
 	sb.border_color = Color(0.35, 0.62, 1.0, 0.85)
@@ -145,7 +158,7 @@ func _build_ui() -> void:
 	_text = Label.new()
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_text.custom_minimum_size = Vector2(0, 84)
+	_text.custom_minimum_size = Vector2(0, 96)
 	_text.add_theme_font_size_override("font_size", 19)
 	vbox.add_child(_text)
 	_choices = VBoxContainer.new()
@@ -176,10 +189,14 @@ func _build_ui() -> void:
 	fv.add_child(again)
 	add_child(_finish_box)
 
+## Маленький портрет у нижнего края, слева или справа от окна.
 func _make_sprite(l: float, r: float) -> TextureRect:
 	var t := TextureRect.new()
 	t.anchor_left = l; t.anchor_right = r
-	t.anchor_top = 0.15; t.anchor_bottom = 0.72
+	t.anchor_top = 1.0 - portrait_height
+	t.anchor_bottom = 1.0
+	t.offset_left = 0; t.offset_right = 0
+	t.offset_top = 0; t.offset_bottom = -16
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
