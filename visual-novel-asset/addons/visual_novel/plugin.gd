@@ -1,7 +1,8 @@
 @tool
 extends EditorPlugin
 ## Visual Novel Kit: панель "Novel Graph".
-## Шаги 11–14: цвета+drop, валидатор, undo/redo+дублирование, автосохранение.
+## Цвета+drop, валидатор (скрытое окно), undo/redo+дублирование, автосохранение,
+## авто-включение txt в экспорт через EditorExportPlugin.
 
 const AUTOSAVE_RES := "user://vn_autosave.tres"
 const AUTOSAVE_META := "user://vn_autosave.json"
@@ -28,12 +29,17 @@ var _autosave_timer: Timer
 var _restore_dialog: ConfirmationDialog
 var _report: Window
 var _report_list: ItemList
+var _export_plugin: EditorExportPlugin
 
 func _enter_tree() -> void:
 	_register_settings()
 	_settings = VNSettings.from_project()
 	_bank = VNTextBank.new(VNTxtTextProvider.new())
 	_bank.setup(_settings)
+
+	# ФИКС 2: регистрируем export-плагин, чтобы txt попадали в сборку
+	_export_plugin = preload("editor/vn_export_plugin.gd").new()
+	add_export_plugin(_export_plugin)
 
 	_panel = VBoxContainer.new()
 	var toolbar := HBoxContainer.new()
@@ -78,9 +84,14 @@ func _enter_tree() -> void:
 	_restore_dialog.canceled.connect(_discard_autosave)
 	_panel.add_child(_restore_dialog)
 
+	# ФИКС 1: окно отчёта скрыто, пока не нажмут «Проверка»
 	_report = Window.new()
 	_report.title = "Проверка графа"
 	_report.size = Vector2i(620, 420)
+	_report.visible = false
+	_report.transient = true
+	_report.exclusive = false
+	_report.close_requested.connect(func(): _report.hide())
 	var rv := VBoxContainer.new()
 	rv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_report.add_child(rv)
@@ -93,6 +104,7 @@ func _enter_tree() -> void:
 	close.pressed.connect(func(): _report.hide())
 	rv.add_child(close)
 	_panel.add_child(_report)
+	_report.hide()
 
 	_graph_edit.connection_request.connect(_on_connection_request)
 	_graph_edit.disconnection_request.connect(_on_disconnection_request)
@@ -105,6 +117,8 @@ func _enter_tree() -> void:
 	_check_autosave()
 
 func _exit_tree() -> void:
+	if _export_plugin != null:
+		remove_export_plugin(_export_plugin)
 	if _dirty:
 		_write_autosave()
 	remove_control_from_bottom_panel(_panel)
