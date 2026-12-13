@@ -4,6 +4,9 @@ One node = one scene: background, music, sprites, text, choices. Dialogue lives 
 per-language `.txt` files; nodes store only keys. Variables, conditions, saves,
 localization (UI + dialogue).
 
+Made by **[Igrolab 9](https://github.com/Igrolab9)** — a game-development school.
+Born in our classroom, shared with the community.
+
 **Docs:** [Full guide (EN)](docs/guide_en.md) · [Quickstart (EN)](docs/quickstart_en.md)
 · [Руководство (RU)](docs/guide_ru.md) · [Памятка (RU)](docs/quickstart_ru.md)
 
@@ -58,6 +61,22 @@ runner/variables/saves (RefCounted) · `core/vn_locale` UI i18n · `editor` grap
 `runtime` player. New node type: Resource + a line in `VNNodeRegistry`.
 New text format: subclass `VNTextProvider`.
 
+## About Igrolab 9
+**Igrolab 9** is a game-development school where students learn to build real games
+in Godot. Visual Novel Kit grew out of our lessons: we wanted learners to assemble a
+branching visual novel by dragging scene nodes — no engine code required. We now share
+it with the community so anyone can make a novel in minutes.
+- GitHub: https://github.com/Igrolab9
+- Project repo: https://github.com/Igrolab9/Visual_novel_asset
+- Built with Godot 4.x · License MIT
+Feedback, issues and pull requests are welcome!
+
+Contacts:
+igrolab_9@mail.ru
+https://vk.ru/igrolab_9
+https://t.me/+mBZxtQHhRSxkODYy
+https://youtube.com/channel/UC7E_n75gpryy_olkNbp5lWQ?si=qEkHJjxX-xqnnSsv
+
 ## License: MIT
 
 ---
@@ -67,6 +86,9 @@ New text format: subclass `VNTextProvider`.
 Одна нода = одна сцена: фон, музыка, спрайты, текст, выборы. Тексты — в `.txt`
 по языкам, в нодах только ключи. Переменные, условия, сохранения, локализация
 (интерфейс + диалоги).
+
+Создан **[Игролаб 9](https://github.com/Igrolab9)** — школой разработки игр.
+Родился на наших занятиях, открыт для сообщества.
 
 **Доки:** [Руководство (RU)](docs/guide_ru.md) · [Памятка (RU)](docs/quickstart_ru.md)
 · [Guide (EN)](docs/guide_en.md) · [Quickstart (EN)](docs/quickstart_en.md)
@@ -113,5 +135,20 @@ Del/Backspace удалить · Ctrl+D дублировать · Ctrl+Z / Ctrl+S
 
 ## Экспорт
 Плагин сам добавляет `dialogue/*.txt` в сборку. Ручные фильтры не нужны.
+
+## О студии «Игролаб 9»
+**Игролаб 9** — школа разработки игр, где ученики учатся делать настоящие игры на
+Godot. Visual Novel Kit вырос из наших занятий: мы хотели, чтобы ученики собирали
+ветвящуюся новеллу, перетаскивая ноды-сцены, — без написания кода движка. Теперь мы
+делимся ассетом с сообществом, чтобы любой мог сделать новеллу за минуты.
+- GitHub: https://github.com/Igrolab9
+- Репозиторий проекта: https://github.com/Igrolab9/Visual_novel_asset
+- Сделано на Godot 4.x · Лицензия MIT
+Будем рады отзывам, issue и pull request'ам!
+Контакты:
+igrolab_9@mail.ru
+https://vk.ru/igrolab_9
+https://t.me/+mBZxtQHhRSxkODYy
+https://youtube.com/channel/UC7E_n75gpryy_olkNbp5lWQ?si=qEkHJjxX-xqnnSsv
 
 ## Лицензия: MIT
