@@ -1,30 +1,29 @@
 @tool
 class_name VNValidator
 extends RefCounted
-## Проверка графа и ключей. Возвращает список проблем:
-## {id: StringName, severity: "error"|"warning", message: String}
+## Проверка графа и ключей. Список проблем: {id, severity, message}.
 
 static func validate(graph: VNGraphData, bank: VNTextBank) -> Array:
 	var issues: Array = []
 	if graph == null or graph.nodes.is_empty():
-		issues.append(_issue(&"", "error", "Граф пуст — добавь сцены"))
+		issues.append(_issue(&"", "error", VNLocale.t("val_empty")))
 		return issues
 	if graph.start_id == &"" or not graph.nodes.has(graph.start_id):
-		issues.append(_issue(&"", "error", "Не задана стартовая сцена"))
+		issues.append(_issue(&"", "error", VNLocale.t("val_no_start")))
 
 	for c in graph.connections:
 		var fid := StringName(c.from_id)
 		var tid := StringName(c.to_id)
 		var port := int(c.from_port)
 		if not graph.nodes.has(fid):
-			issues.append(_issue(tid, "error", "Стрелка из удалённой сцены"))
+			issues.append(_issue(tid, "error", VNLocale.t("val_from_removed")))
 			continue
 		if not graph.nodes.has(tid):
-			issues.append(_issue(fid, "error", "Стрелка в удалённую сцену"))
+			issues.append(_issue(fid, "error", VNLocale.t("val_to_removed")))
 			continue
 		var fn := graph.get_node_data(fid)
 		if fn == null or port < 0 or port >= fn.get_output_count():
-			issues.append(_issue(fid, "error", "Висячая стрелка: порт %d не существует" % port))
+			issues.append(_issue(fid, "error", VNLocale.t("val_dangling", [port])))
 
 	var reachable := {}
 	if graph.nodes.has(graph.start_id):
@@ -40,7 +39,7 @@ static func validate(graph: VNGraphData, bank: VNTextBank) -> Array:
 						queue.append(t)
 	for id in graph.nodes:
 		if not reachable.has(id):
-			issues.append(_issue(id, "warning", "Сцена недостижима от старта"))
+			issues.append(_issue(id, "warning", VNLocale.t("val_unreachable")))
 
 	var has_ending := false
 	for id in graph.nodes:
@@ -54,19 +53,19 @@ static func validate(graph: VNGraphData, bank: VNTextBank) -> Array:
 			if key == "":
 				continue
 			if bank == null or not bank.has_key(key):
-				issues.append(_issue(id, "error", "Ключ '%s' не найден в txt" % key))
+				issues.append(_issue(id, "error", VNLocale.t("val_key_missing", [key])))
 			elif bank.provider != null:
 				for loc in bank.get_locales():
 					if not bank.provider.get_table(loc).has(key):
-						issues.append(_issue(id, "warning", "Нет перевода '%s' (%s)" % [key, loc]))
+						issues.append(_issue(id, "warning", VNLocale.t("val_no_translation", [key, loc])))
 		if not s.is_ending:
 			for p in s.get_output_count():
 				if graph.get_next(id, p) == &"":
-					issues.append(_issue(id, "warning", "Выход %d никуда не ведёт" % (p + 1)))
+					issues.append(_issue(id, "warning", VNLocale.t("val_dead_end", [p + 1])))
 		if s.choice_conditions.size() > s.choice_keys.size():
-			issues.append(_issue(id, "warning", "choice_conditions длиннее choice_keys"))
+			issues.append(_issue(id, "warning", VNLocale.t("val_cond_longer")))
 	if not has_ending:
-		issues.append(_issue(&"", "warning", "Нет ни одного финала (is_ending)"))
+		issues.append(_issue(&"", "warning", VNLocale.t("val_no_ending")))
 	return issues
 
 static func _keys_of(s: VNSceneData) -> Array:

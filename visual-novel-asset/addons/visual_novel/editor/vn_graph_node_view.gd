@@ -13,7 +13,7 @@ var issue_count: int = 0
 
 func setup(p_data: VNNodeData, p_bank: VNTextBank = null) -> void:
 	if p_data == null:
-		push_error("VN: нода без данных")
+		push_error(VNLocale.t("node_no_data"))
 		return
 	if data != null and data.changed.is_connected(refresh):
 		data.changed.disconnect(refresh)
@@ -40,7 +40,7 @@ func refresh() -> void:
 		child.queue_free()
 	var rows := data.get_rows(bank)
 	if rows.is_empty():
-		rows.append({"text": "(пусто)", "input": true, "output": false})
+		rows.append({"text": VNLocale.t("empty_row"), "input": true, "output": false})
 	var slot := 0
 	for row in rows:
 		var label := Label.new()
@@ -88,7 +88,7 @@ func _add_drop_strip() -> void:
 		z.field = field
 		z.view = self
 		z.text = _field_label(field)
-		z.tooltip_text = "Перетащи файл из FileSystem сюда"
+		z.tooltip_text = VNLocale.t("drop_tip")
 		z.mouse_filter = Control.MOUSE_FILTER_STOP
 		z.add_theme_font_size_override("font_size", 11)
 		z.modulate = Color(0.7, 1, 0.7) if _assigned(field) else Color(1, 1, 1, 0.45)
@@ -97,10 +97,10 @@ func _add_drop_strip() -> void:
 
 func _field_label(field: String) -> String:
 	match field:
-		"background": return "Фон"
-		"music": return "Муз"
-		"hero_sprite": return "Герой"
-		"partner_sprite": return "Собес"
+		"background": return VNLocale.t("drop_bg")
+		"music": return VNLocale.t("drop_music")
+		"hero_sprite": return VNLocale.t("drop_hero")
+		"partner_sprite": return VNLocale.t("drop_partner")
 	return field
 
 func _assigned(field: String) -> bool:

@@ -1,8 +1,6 @@
 @tool
 extends EditorPlugin
-## Visual Novel Kit: панель "Novel Graph".
-## Цвета+drop, валидатор (скрытое окно), undo/redo+дублирование, автосохранение,
-## авто-включение txt в экспорт через EditorExportPlugin.
+## Visual Novel Kit: панель "Novel Graph". Интерфейс локализуется через VNLocale.
 
 const AUTOSAVE_RES := "user://vn_autosave.tres"
 const AUTOSAVE_META := "user://vn_autosave.json"
@@ -30,14 +28,17 @@ var _restore_dialog: ConfirmationDialog
 var _report: Window
 var _report_list: ItemList
 var _export_plugin: EditorExportPlugin
+var _ui_buttons: Dictionary = {}
+var _type_buttons: Array = []
+var _close_btn: Button
 
 func _enter_tree() -> void:
 	_register_settings()
 	_settings = VNSettings.from_project()
+	VNLocale.set_locale(_settings.default_locale)
 	_bank = VNTextBank.new(VNTxtTextProvider.new())
 	_bank.setup(_settings)
 
-	# ФИКС 2: регистрируем export-плагин, чтобы txt попадали в сборку
 	_export_plugin = preload("editor/vn_export_plugin.gd").new()
 	add_export_plugin(_export_plugin)
 
@@ -51,23 +52,23 @@ func _enter_tree() -> void:
 	_panel.add_child(_graph_edit)
 	_panel_btn = add_control_to_bottom_panel(_panel, "Novel Graph")
 
-	_add_button(toolbar, "Новый", _on_new)
-	_add_button(toolbar, "Открыть…", func(): _show_dialog(false))
-	_add_button(toolbar, "Сохранить", _on_save)
+	_add_button(toolbar, "new", _on_new)
+	_add_button(toolbar, "open", func(): _show_dialog(false))
+	_add_button(toolbar, "save", _on_save)
 	toolbar.add_child(VSeparator.new())
 	for type in VNNodeRegistry.get_types():
 		_add_type_button(toolbar, type)
-	_add_button(toolbar, "Удалить", _delete_selected)
-	_add_button(toolbar, "Проверка", _run_validation)
+	_add_button(toolbar, "delete", _delete_selected)
+	_add_button(toolbar, "validate", _run_validation)
 	toolbar.add_child(VSeparator.new())
 	_locale_box = OptionButton.new()
 	_locale_box.item_selected.connect(_on_locale_selected)
 	toolbar.add_child(_locale_box)
-	_add_button(toolbar, "⟳ Тексты", _on_reload_texts)
+	_add_button(toolbar, "reload_texts", _on_reload_texts)
 
 	_dialog = EditorFileDialog.new()
 	_dialog.access = EditorFileDialog.ACCESS_RESOURCES
-	_dialog.filters = PackedStringArray(["*.tres ; Граф новеллы"])
+	_dialog.filters = PackedStringArray(["*.tres ; Graph"])
 	_dialog.file_selected.connect(_on_file_selected)
 	_panel.add_child(_dialog)
 
@@ -79,14 +80,11 @@ func _enter_tree() -> void:
 
 	_restore_dialog = ConfirmationDialog.new()
 	_restore_dialog.title = "Visual Novel Kit"
-	_restore_dialog.dialog_text = "Найдено несохранённое изменение графа. Восстановить?"
 	_restore_dialog.confirmed.connect(_restore_autosave)
 	_restore_dialog.canceled.connect(_discard_autosave)
 	_panel.add_child(_restore_dialog)
 
-	# ФИКС 1: окно отчёта скрыто, пока не нажмут «Проверка»
 	_report = Window.new()
-	_report.title = "Проверка графа"
 	_report.size = Vector2i(620, 420)
 	_report.visible = false
 	_report.transient = true
@@ -99,10 +97,9 @@ func _enter_tree() -> void:
 	_report_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_report_list.item_activated.connect(_on_issue_activated)
 	rv.add_child(_report_list)
-	var close := Button.new()
-	close.text = "Закрыть"
-	close.pressed.connect(func(): _report.hide())
-	rv.add_child(close)
+	_close_btn = Button.new()
+	_close_btn.pressed.connect(func(): _report.hide())
+	rv.add_child(_close_btn)
 	_panel.add_child(_report)
 	_report.hide()
 
@@ -113,6 +110,7 @@ func _enter_tree() -> void:
 	_graph_edit.gui_input.connect(_on_graph_gui_input)
 
 	_refresh_locale_box()
+	_refresh_ui_texts()
 	_on_new()
 	_check_autosave()
 
@@ -123,6 +121,18 @@ func _exit_tree() -> void:
 		_write_autosave()
 	remove_control_from_bottom_panel(_panel)
 	_panel.queue_free()
+
+# --- Локализация интерфейса ---
+
+func _refresh_ui_texts() -> void:
+	for key in _ui_buttons:
+		_ui_buttons[key].text = VNLocale.t(key)
+	for tb in _type_buttons:
+		tb.btn.text = "+ " + VNNodeRegistry.get_title(tb.type)
+	_restore_dialog.dialog_text = VNLocale.t("restore_text")
+	_report.title = VNLocale.t("report_title")
+	_close_btn.text = VNLocale.t("close")
+	_update_title()
 
 # --- Настройки / тексты ---
 
@@ -147,7 +157,10 @@ func _refresh_locale_box() -> void:
 		_locale_box.select(idx)
 
 func _on_locale_selected(index: int) -> void:
-	_bank.locale = String(_locales[index])
+	var l := String(_locales[index])
+	_bank.locale = l
+	VNLocale.set_locale(l)
+	_refresh_ui_texts()
 	_refresh_views()
 
 func _on_reload_texts() -> void:
@@ -166,14 +179,19 @@ func _refresh_views() -> void:
 
 # --- Кнопки / граф ---
 
-func _add_button(toolbar: HBoxContainer, text: String, handler: Callable) -> void:
+func _add_button(toolbar: HBoxContainer, key: String, handler: Callable) -> void:
 	var button := Button.new()
-	button.text = text
+	button.text = VNLocale.t(key)
 	button.pressed.connect(handler)
 	toolbar.add_child(button)
+	_ui_buttons[key] = button
 
 func _add_type_button(toolbar: HBoxContainer, type: StringName) -> void:
-	_add_button(toolbar, "+ " + VNNodeRegistry.get_title(type), func(): _add_node(type))
+	var button := Button.new()
+	button.text = "+ " + VNNodeRegistry.get_title(type)
+	button.pressed.connect(func(): _add_node(type))
+	toolbar.add_child(button)
+	_type_buttons.append({"btn": button, "type": type})
 
 func _on_new() -> void:
 	_graph = VNGraphData.new()
@@ -286,7 +304,7 @@ func _on_graph_gui_input(event: InputEvent) -> void:
 func _delete_selected() -> void:
 	var ids := _selected_ids()
 	if ids.is_empty():
-		push_warning("VN: выдели ноду, затем Del или «Удалить»")
+		push_warning(VNLocale.t("select_node_first"))
 		return
 	_delete_ids(ids)
 
@@ -302,7 +320,7 @@ func _delete_ids(ids: Array) -> void:
 func _duplicate_selected() -> void:
 	var ids := _selected_ids()
 	if ids.is_empty():
-		push_warning("VN: выдели ноду для Ctrl+D")
+		push_warning(VNLocale.t("select_to_duplicate"))
 		return
 	_push_undo()
 	for id in ids:
@@ -373,11 +391,11 @@ func _run_validation() -> void:
 	_issues = VNValidator.validate(_graph, _bank)
 	_report_list.clear()
 	if _issues.is_empty():
-		_report_list.add_item("✔ Проблем не найдено")
+		_report_list.add_item(VNLocale.t("report_ok"))
 	else:
 		for it in _issues:
 			var prefix := "⛔ " if it.severity == "error" else "⚠ "
-			var where := String(it.id) if it.id != &"" else "граф"
+			var where := String(it.id) if it.id != &"" else VNLocale.t("graph_word")
 			_report_list.add_item(prefix + where + ": " + it.message)
 	_apply_issue_marks()
 	_report.popup_centered()
@@ -494,7 +512,7 @@ func _on_file_selected(path: String) -> void:
 		_delete_autosave()
 		_update_title()
 	else:
-		push_error("VN: не удалось открыть граф из '%s'" % path)
+		push_error(VNLocale.t("open_failed", [path]))
 
 func _save_to(path: String) -> void:
 	_path = path
@@ -505,9 +523,9 @@ func _save_to(path: String) -> void:
 		_delete_autosave()
 		_update_title()
 	else:
-		push_error("VN: не удалось сохранить '%s' (код %d)" % [_path, err])
+		push_error(VNLocale.t("save_failed", [path, err]))
 
 func _update_title() -> void:
 	if _panel_btn != null:
 		var star := "*" if _dirty else ""
-		_panel_btn.text = "Novel Graph — " + (_path.get_file() if _path != "" else "не сохранён") + star
+		_panel_btn.text = "Novel Graph — " + (_path.get_file() if _path != "" else VNLocale.t("unsaved")) + star

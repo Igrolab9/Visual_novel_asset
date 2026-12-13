@@ -1,7 +1,6 @@
 class_name VNPlayer
 extends Control
-## Drop-in плеер. ЛКМ/Space — далее, 1–9 — выбор, R — заново, M — звук, A — авто,
-## S — быстрый сейв, L — загрузить, Esc — меню.
+## Drop-in плеер. Интерфейс локализуется через VNLocale вместе с локалью новеллы.
 
 signal scene_entered(scene: VNSceneData)
 signal line_shown(speaker: String, text: String)
@@ -13,7 +12,7 @@ signal novel_finished
 @export var autostart: bool = true
 @export var show_start_menu: bool = true
 @export var autosave: bool = true
-@export var game_title: String = "Моя новелла"
+@export var game_title: String = ""
 @export var chars_per_second: float = 45.0
 @export var auto_mode: bool = false
 @export var auto_delay: float = 1.8
@@ -46,16 +45,22 @@ var _hint: Label
 var _locale_box: OptionButton
 var _mute_btn: Button
 var _auto_btn: CheckButton
+var _save_b: Button
+var _load_b: Button
 var _finish_box: PanelContainer
 var _finish_label: Label
 var _start_box: PanelContainer
 var _continue_btn: Button
+var _new_b: Button
+var _again_b: Button
+var _title_label: Label
 var _toast: Label
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if settings == null:
 		settings = VNSettings.from_project()
+	VNLocale.set_locale(settings.default_locale)
 	_bank = VNTextBank.new(VNTxtTextProvider.new())
 	_bank.setup(settings)
 	_runner = VNNovelRunner.new(story, _bank)
@@ -64,16 +69,15 @@ func _ready() -> void:
 	_runner.choices_shown.connect(_on_choices_shown)
 	_runner.novel_finished.connect(_on_novel_finished)
 	_build_ui()
+	_refresh_ui_texts()
 	if show_start_menu:
 		_open_start_menu()
 	elif autostart:
 		start()
 
-# --- Публичный API ---
-
 func start() -> void:
 	if story == null:
-		_finish_label.text = "Укажите story (.tres) в Инспекторе"
+		_finish_label.text = VNLocale.t("need_story")
 		_finish_box.visible = true
 		return
 	_started = true
@@ -98,6 +102,8 @@ func restart() -> void:
 
 func set_locale(locale: String) -> void:
 	_runner.set_locale(locale)
+	VNLocale.set_locale(locale)
+	_refresh_ui_texts()
 
 func save_game(slot: int = 1) -> void:
 	_save_slot(slot)
@@ -105,11 +111,24 @@ func save_game(slot: int = 1) -> void:
 func load_game(slot: int = -1) -> void:
 	var s := slot if slot >= 0 else _saves.latest_slot()
 	if s < 0:
-		_show_toast("Нет сохранений")
+		_show_toast(VNLocale.t("toast_no_save"))
 		return
 	_load_slot(s)
 
-# --- UI ---
+func _refresh_ui_texts() -> void:
+	_save_b.text = VNLocale.t("save_btn")
+	_load_b.text = VNLocale.t("load_btn")
+	_auto_btn.text = VNLocale.t("auto")
+	_set_muted(_mute_btn.button_pressed)
+	_continue_btn.text = VNLocale.t("continue")
+	_new_b.text = VNLocale.t("new_game")
+	_again_b.text = VNLocale.t("restart_btn")
+	_title_label.text = game_title if game_title.strip_edges() != "" else VNLocale.t("default_title")
+	_finish_label.text = VNLocale.t("the_end")
+	_refresh_hint()
+
+func _refresh_hint() -> void:
+	_hint.text = VNLocale.t("hint_choice") if _has_choices else VNLocale.t("hint_next")
 
 func _build_ui() -> void:
 	_bg = TextureRect.new()
@@ -130,21 +149,17 @@ func _build_ui() -> void:
 	top.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	top.offset_left = -560; top.offset_right = -12
 	top.offset_top = 12; top.offset_bottom = 48
-	var save_b := Button.new()
-	save_b.text = "Сохранить"
-	save_b.pressed.connect(func(): _quick_save())
-	top.add_child(save_b)
-	var load_b := Button.new()
-	load_b.text = "Загрузить"
-	load_b.pressed.connect(func(): load_game())
-	top.add_child(load_b)
+	_save_b = Button.new()
+	_save_b.pressed.connect(func(): _quick_save())
+	top.add_child(_save_b)
+	_load_b = Button.new()
+	_load_b.pressed.connect(func(): load_game())
+	top.add_child(_load_b)
 	_mute_btn = Button.new()
 	_mute_btn.toggle_mode = true
-	_mute_btn.text = "Звук: вкл"
 	_mute_btn.toggled.connect(_set_muted)
 	top.add_child(_mute_btn)
 	_auto_btn = CheckButton.new()
-	_auto_btn.text = "Авто"
 	_auto_btn.button_pressed = auto_mode
 	_auto_btn.toggled.connect(func(on): auto_mode = on; _schedule_auto())
 	top.add_child(_auto_btn)
@@ -206,31 +221,26 @@ func _build_ui() -> void:
 
 	_finish_box = _make_overlay()
 	_finish_label = Label.new()
-	_finish_label.text = "Конец истории"
 	_finish_label.add_theme_font_size_override("font_size", 36)
 	_finish_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	(_finish_box.get_child(0) as CenterContainer).get_child(0).add_child(_finish_label)
-	var again := Button.new()
-	again.text = "Начать заново  (R)"
-	again.pressed.connect(restart)
-	(_finish_box.get_child(0) as CenterContainer).get_child(0).add_child(again)
+	_again_b = Button.new()
+	_again_b.pressed.connect(restart)
+	(_finish_box.get_child(0) as CenterContainer).get_child(0).add_child(_again_b)
 	add_child(_finish_box)
 
 	_start_box = _make_overlay()
 	var sv: VBoxContainer = (_start_box.get_child(0) as CenterContainer).get_child(0)
-	var title := Label.new()
-	title.text = game_title
-	title.add_theme_font_size_override("font_size", 40)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sv.add_child(title)
+	_title_label = Label.new()
+	_title_label.add_theme_font_size_override("font_size", 40)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sv.add_child(_title_label)
 	_continue_btn = Button.new()
-	_continue_btn.text = "Продолжить"
 	_continue_btn.pressed.connect(func(): load_game())
 	sv.add_child(_continue_btn)
-	var new_b := Button.new()
-	new_b.text = "Новая игра"
-	new_b.pressed.connect(start)
-	sv.add_child(new_b)
+	_new_b = Button.new()
+	_new_b.pressed.connect(start)
+	sv.add_child(_new_b)
 	add_child(_start_box)
 
 func _make_overlay() -> PanelContainer:
@@ -266,27 +276,25 @@ func _open_start_menu() -> void:
 	_start_box.visible = true
 	_music.stop()
 
-# --- Сейвы ---
-
 func _quick_save() -> void:
 	_save_slot(1)
 
 func _save_slot(slot: int) -> void:
 	if story == null or _runner.is_finished() or not _started:
-		_show_toast("Сейчас нельзя сохранить")
+		_show_toast(VNLocale.t("toast_cant_save"))
 		return
 	var scene := _runner.current_scene()
 	var preview := _bank.get_text(scene.text_key) if scene != null else ""
 	if _saves.save_game(slot, _runner.current_id(), _runner.variables().as_dict(),
 			_bank.locale, preview):
-		_show_toast("Сохранено")
+		_show_toast(VNLocale.t("toast_saved"))
 	else:
-		_show_toast("Ошибка сохранения")
+		_show_toast(VNLocale.t("toast_save_err"))
 
 func _load_slot(slot: int) -> void:
 	var d := _saves.load_game(slot)
 	if d.is_empty():
-		_show_toast("Нет сохранения")
+		_show_toast(VNLocale.t("toast_no_save"))
 		return
 	_start_box.visible = false
 	_finish_box.visible = false
@@ -294,7 +302,7 @@ func _load_slot(slot: int) -> void:
 	_runner.resume(StringName(String(d.get("scene_id", ""))), d.get("variables", {}))
 	if d.has("locale"):
 		set_locale(String(d.locale))
-	_show_toast("Загружено")
+	_show_toast(VNLocale.t("toast_loaded"))
 
 func _show_toast(msg: String) -> void:
 	_toast.text = msg
@@ -304,8 +312,6 @@ func _show_toast(msg: String) -> void:
 	_toast_tween = create_tween()
 	_toast_tween.tween_interval(0.9)
 	_toast_tween.tween_property(_toast, "modulate", Color(1, 1, 1, 0), 0.7)
-
-# --- Сигналы раннера ---
 
 func _on_scene_entered(scene: VNSceneData) -> void:
 	scene_entered.emit(scene)
@@ -373,19 +379,16 @@ func _on_choices_shown(options: Array) -> void:
 		b.disabled = not enabled
 		b.pressed.connect(_on_choice.bind(idx))
 		_choices.add_child(b)
-	_hint.text = "Клавиши 1–9 — выбор" if _has_choices \
-		else "ЛКМ / Space — далее · R — заново · S/L — сейв/лоад"
+	_refresh_hint()
 
 func _on_novel_finished() -> void:
 	_auto_token += 1
-	_finish_label.text = "Конец истории"
+	_finish_label.text = VNLocale.t("the_end")
 	_finish_box.visible = true
 	novel_finished.emit()
 
 func _on_choice(index: int) -> void:
 	_runner.choose(index)
-
-# --- Ввод ---
 
 func _on_panel_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed \
@@ -431,7 +434,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _set_muted(muted: bool) -> void:
 	_mute_btn.button_pressed = muted
-	_mute_btn.text = "Звук: выкл" if muted else "Звук: вкл"
+	_mute_btn.text = VNLocale.t("sound_off") if muted else VNLocale.t("sound_on")
 	_music.stream_paused = muted
 
 func _schedule_auto() -> void:
